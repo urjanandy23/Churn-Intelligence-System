@@ -330,3 +330,6 @@ sqlite3 outputs/churn.db
 ### 6. Dashboard
 Open `outputs/predictions/churn_report.csv` in Power BI or Tableau — see
 `dashboard/powerbi_tableau_guide.md` for a suggested layout.
+
+## License
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
