@@ -1,0 +1,11 @@
+customer_id,churn_probability,reason_1,reason_2,reason_3,ai_recommendation
+40527,0.8778,Usage changed by -51% (increases churn risk),Satisfaction score of 1/5,Contract type: Month-to-month,Send a re-engagement offer highlighting underused features. Immediate outreach recommended.
+40998,0.8772,Usage changed by -47% (increases churn risk),Tenure of 16 months,Contract type: Month-to-month,Send a re-engagement offer highlighting underused features. Immediate outreach recommended.
+40152,0.877,Usage changed by -43% (increases churn risk),Contract type: Month-to-month,Tenure of 32 months,Send a re-engagement offer highlighting underused features. Immediate outreach recommended.
+41432,0.866,Usage changed by -31% (increases churn risk),Contract type: Month-to-month,Tenure of 17 months,Send a re-engagement offer highlighting underused features. Immediate outreach recommended.
+40282,0.8642,Usage changed by -23% (increases churn risk),Tenure of 23 months,Recent price increase,Offer a loyalty discount or price-lock for their next renewal. Immediate outreach recommended.
+41403,0.8624,Usage changed by -42% (increases churn risk),Contract type: Month-to-month,Tenure of 26 months,Send a re-engagement offer highlighting underused features. Immediate outreach recommended.
+40975,0.8609,Usage changed by -45% (increases churn risk),Satisfaction score of 1/5,Tenure of 19 months,Send a re-engagement offer highlighting underused features. Immediate outreach recommended.
+41127,0.855,Usage changed by -25% (increases churn risk),Satisfaction score of 1/5,Recent price increase,Offer a loyalty discount or price-lock for their next renewal. Immediate outreach recommended.
+40515,0.8481,Usage changed by -31% (increases churn risk),Tenure of 25 months,Contract type: Month-to-month,Send a re-engagement offer highlighting underused features. Immediate outreach recommended.
+41208,0.8433,Usage changed by -28% (increases churn risk),Tenure of 31 months,2 complaint(s) in the last 60 days,Prioritize a proactive support call to resolve open issues. Immediate outreach recommended.
