@@ -1,67 +1,89 @@
 """
-End-to-end pipeline:
-1. Load data -> 2. Train (or load) model -> 3. Predict churn probabilities
-4. Explain each prediction with SHAP -> 5. Generate an LLM retention recommendation
-6. Save outputs/predictions/churn_report.csv for Power BI / Tableau
+End-to-end scoring:
+1. Load Telco data -> 2. Load verified model (or retrain) -> 3. Score all customers
+4. Explain the top 50 with SHAP -> 5. Recommend an action -> 6. Write sanitised CSV reports
 """
-import os
-import sys
-import joblib
+import logging
+
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(__file__))
-from train_model import FEATURE_COLS, MODEL_PATH, build_pipeline, train
-from explain_shap import get_explainer, top_reasons_for_customer, save_global_importance_plot
-from recommend_llm import generate_recommendation
+import config
+from src.data import FEATURE_COLS, load_telco
+from src.eda import tenure_bucket
+from src.explain import churn_shap_values, feature_names, reasons_from_shap, save_global_outputs
+from src.recommend import generate_recommendation
+from src.train_model import load_or_train, split
 
-DATA_PATH = "data/customers.csv"
-REPORT_PATH = "outputs/predictions/churn_report.csv"
+log = logging.getLogger(__name__)
 
-
-def load_or_train_model(df: pd.DataFrame):
-    if os.path.exists(MODEL_PATH):
-        return joblib.load(MODEL_PATH)
-    pipe, _ = train(df)
-    return pipe
+TOP_N = 50
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
-def run_pipeline(top_n_risky: int = 10) -> pd.DataFrame:
-    df = pd.read_csv(DATA_PATH)
-    pipe = load_or_train_model(df)
-    explainer = get_explainer(pipe)
+def sanitize_csv(df: pd.DataFrame) -> pd.DataFrame:
+    """Prefixes string cells that a spreadsheet could execute as a formula with a single quote."""
+    def fix(v):
+        return "'" + v if isinstance(v, str) and v.startswith(FORMULA_PREFIXES) else v
+    return df.apply(lambda col: col.map(fix) if col.dtype == object else col)
+
+
+def segment_summary(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.assign(tenure_bucket=tenure_bucket(df["tenure"]).astype(str),
+                   churn_revenue=df["MonthlyCharges"].where(df["Churn"] == 1, 0.0))
+    parts = []
+    for seg in ["Contract", "InternetService", "PaymentMethod", "tenure_bucket"]:
+        g = df.groupby(seg).agg(customers=("Churn", "size"), churned=("Churn", "sum"),
+                                avg_monthly_charges=("MonthlyCharges", "mean"),
+                                revenue_at_risk=("churn_revenue", "sum")).reset_index()
+        g["churn_rate"] = g["churned"] / g["customers"]
+        parts.append(g.rename(columns={seg: "segment"}).assign(segment_type=seg))
+    out = pd.concat(parts, ignore_index=True)
+    out = out[["segment_type", "segment", "customers", "churned", "churn_rate",
+               "avg_monthly_charges", "revenue_at_risk"]]
+    return out.round({"churn_rate": 4, "avg_monthly_charges": 2, "revenue_at_risk": 2})
+
+
+def run_pipeline(report_path=config.REPORT_PATH, segments_path=config.SEGMENTS_PATH) -> pd.DataFrame:
+    df = load_telco(config.RAW_DATA_PATH, keep_id=True)
+    pipe = load_or_train(df)
 
     df["churn_probability"] = pipe.predict_proba(df[FEATURE_COLS])[:, 1]
-    risky = df.sort_values("churn_probability", ascending=False).head(top_n_risky)
+    risky = df.sort_values("churn_probability", ascending=False).head(TOP_N)
+    _, shap_vals = churn_shap_values(pipe, risky)
+    names = feature_names(pipe)
 
     rows = []
-    for _, cust in risky.iterrows():
-        one = pd.DataFrame([cust])
-        reasons = top_reasons_for_customer(pipe, explainer, one)
-        recommendation = generate_recommendation(
-            int(cust["customer_id"]), cust["churn_probability"], reasons
-        )
+    for (_, cust), shap_row in zip(risky.iterrows(), shap_vals):
+        reasons, driver = reasons_from_shap(names, shap_row, cust)
+        text, source = generate_recommendation(cust, cust["churn_probability"], reasons)
         rows.append({
-            "customer_id": int(cust["customer_id"]),
-            "churn_probability": round(cust["churn_probability"], 4),
+            "customer_id": cust["customerID"],
+            "churn_probability": round(float(cust["churn_probability"]), 4),
+            "actual_churn": "Yes" if cust["Churn"] == 1 else "No",
+            "contract": cust["Contract"],
+            "tenure": int(cust["tenure"]),
+            "monthly_charges": cust["MonthlyCharges"],
             "reason_1": reasons[0] if len(reasons) > 0 else "",
             "reason_2": reasons[1] if len(reasons) > 1 else "",
             "reason_3": reasons[2] if len(reasons) > 2 else "",
-            "ai_recommendation": recommendation,
+            "primary_driver": driver,
+            "recommendation": text,
+            "recommendation_source": source,
         })
-
     report = pd.DataFrame(rows)
-    os.makedirs("outputs/predictions", exist_ok=True)
-    report.to_csv(REPORT_PATH, index=False)
-    print(f"Saved churn intelligence report -> {REPORT_PATH}")
 
-    # Global SHAP plot for the portfolio README
-    save_global_importance_plot(pipe, df.sample(min(200, len(df)), random_state=1))
+    for path in (report_path, segments_path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    sanitize_csv(report).to_csv(report_path, index=False)
+    sanitize_csv(segment_summary(df)).to_csv(segments_path, index=False)
+    log.info("Saved %s and %s", report_path, segments_path)
 
+    _, X_test, _, _ = split(df)
+    save_global_outputs(pipe, X_test)
     return report
 
 
 def print_example(report: pd.DataFrame) -> None:
-    """Pretty-prints the top customer in the exact format from the project brief."""
     r = report.iloc[0]
     print("\nCustomer ID:", r["customer_id"])
     print(f"Churn Probability: {r['churn_probability']:.0%}")
@@ -69,9 +91,4 @@ def print_example(report: pd.DataFrame) -> None:
     for reason in [r["reason_1"], r["reason_2"], r["reason_3"]]:
         if reason:
             print(f"- {reason}")
-    print(f"\nAI Recommendation: \"{r['ai_recommendation']}\"")
-
-
-if __name__ == "__main__":
-    report = run_pipeline()
-    print_example(report)
+    print(f"\nRecommendation ({r['recommendation_source']}): \"{r['recommendation']}\"")
