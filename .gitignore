@@ -6,3 +6,9 @@ venv/
 
 .ipynb_checkpoints/
 .DS_Store
+
+outputs/
+data/raw/
+*.joblib
+*.pkl
+.pytest_cache/
