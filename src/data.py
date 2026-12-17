@@ -1,4 +1,4 @@
-"""Loads and cleans the IBM Telco Customer Churn dataset."""
+"""Loads and cleans the Telco customer churn dataset."""
 import logging
 
 import pandas as pd

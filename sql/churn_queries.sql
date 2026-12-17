@@ -1,5 +1,5 @@
 -- ============================================================
--- Churn SQL toolkit for the IBM Telco Customer Churn sample data
+-- Churn SQL toolkit for the Telco customer churn dataset
 -- Target table: customers (loaded from data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv)
 -- Written for SQLite. A CSV import stores every column as TEXT, so numeric
 -- columns are CAST explicitly. TotalCharges is blank for 11 new customers,
