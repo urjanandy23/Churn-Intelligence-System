@@ -1,35 +1,45 @@
-# Connecting the Churn Report to Power BI / Tableau
+# Building a Churn Dashboard (Power BI or Tableau)
 
-The pipeline outputs a single flat file that's already dashboard-ready:
+No `.pbix` or `.twbx` file is included. This guide explains how to build one from the CSVs
+that `python main.py --step all` writes.
 
-```
-outputs/predictions/churn_report.csv
-```
+## Input files
 
-Columns: `customer_id, churn_probability, reason_1, reason_2, reason_3, ai_recommendation`
+### `outputs/predictions/churn_report.csv` — top 50 customers by churn probability
 
-## Power BI
-1. **Get Data → Text/CSV** → select `outputs/predictions/churn_report.csv`.
-2. Set `churn_probability` to **Decimal Number**, format as **Percentage**.
-3. Suggested visuals:
-   - Card: average churn probability of top-risk customers
-   - Table: customer_id, churn_probability, reason_1, ai_recommendation (sorted descending)
-   - Bar chart: count of customers by dominant reason (use `reason_1` split by keyword)
-4. Set up a **scheduled refresh** pointing at the CSV (or a database table if you load
-   `churn_report.csv` into SQL Server / Postgres first — see `sql/churn_queries.sql`).
-
-## Tableau
-1. **Connect → Text File** → `outputs/predictions/churn_report.csv`.
-2. Drag `churn_probability` to Rows, `customer_id` to Columns → sort descending → this
-   becomes your "Top At-Risk Customers" view.
-3. Add `ai_recommendation` as a tooltip field so reps see the action on hover.
-4. Optional: build a parameter-driven threshold slider (e.g. "show customers > 70% risk")
-   using a calculated field: `[churn_probability] >= [Risk Threshold Parameter]`.
-
-## Recommended dashboard layout
-| Section | Visual |
+| Column | Meaning |
 |---|---|
-| KPI row | Total customers, overall churn rate, revenue at risk (from `sql/churn_queries.sql` query 5) |
-| Risk table | Sortable table of `outputs/predictions/churn_report.csv`, color-scaled by `churn_probability` |
-| Driver breakdown | Bar chart of the most common `reason_1` values across at-risk customers |
-| Trend | Churn rate by `contract_type` / tenure bucket (from EDA charts in `outputs/eda/`) |
+| customer_id | Telco `customerID` |
+| churn_probability | Model score, 0-1 |
+| actual_churn | `Yes`/`No` label in the dataset (the model saw most of these rows in training) |
+| contract, tenure, monthly_charges | Customer attributes |
+| reason_1..reason_3 | Risk-increasing SHAP reasons only; may be blank if fewer exist |
+| primary_driver | Feature group of `reason_1` (Tenure, Contract, Charges, Internet service, Tech support, Payment method, Other) |
+| recommendation | Suggested next action |
+| recommendation_source | `llm` or `rule_based` |
+
+### `outputs/predictions/segment_summary.csv` — churn by segment, all customers
+
+| Column | Meaning |
+|---|---|
+| segment_type | `Contract`, `InternetService`, `PaymentMethod` or `tenure_bucket` |
+| segment | Value within that type |
+| customers, churned, churn_rate | Counts and rate from the actual `Churn` label |
+| avg_monthly_charges | Mean `MonthlyCharges` |
+| revenue_at_risk | Sum of `MonthlyCharges` for customers with `Churn = Yes` |
+
+## Suggested visuals
+
+1. **KPI cards** (from `segment_summary.csv`, filtered to one `segment_type` so customers are not
+   double counted): total customers, churned, churn rate, monthly revenue at risk.
+2. **Top-50 table** (from `churn_report.csv`): customer_id, churn_probability, reasons,
+   recommendation. Conditional formatting on churn_probability (e.g. red at >= 0.7, amber at >= 0.4).
+3. **Churn rate by Contract** bar chart: `segment_summary.csv` filtered to `segment_type = Contract`.
+4. **Primary driver** bar chart: count of customers by `primary_driver` in `churn_report.csv`.
+
+## Power BI steps
+
+1. Get Data → Text/CSV → load both files.
+2. Set `churn_rate` and `churn_probability` to Percentage format.
+3. Add a slicer on `segment_type` for the segment visuals.
+4. Export a screenshot to `dashboard/` and link it from the README.
