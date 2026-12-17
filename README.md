@@ -65,16 +65,39 @@ feature) are computed on 300 test rows.
 
 ## Architecture
 
+### Pipeline overview
+
+This diagram shows the end-to-end flow from raw data to the dashboard CSVs.
+
+```mermaid
+flowchart LR
+    A["Telco data<br/>7,043 customers"] --> B["Clean and<br/>explore"]
+    B --> C["Train Random Forest<br/>5-fold CV"]
+    C --> D["Score held-out<br/>test customers"]
+    D --> E["Explain with SHAP<br/>top 3 risk drivers"]
+    E --> F["Recommend a<br/>retention action"]
+    F --> G["CSV reports for<br/>Power BI"]
 ```
-data/raw/*.csv ─► src/data.py (load, clean)
-                    ├─► src/eda.py           ─► outputs/eda/*.png
-                    ├─► src/train_model.py   ─► model + metadata + metrics.json
-                    └─► src/pipeline.py
-                          ├─ train_model.load_or_train  (SHA-256 verified load, else retrain)
-                          ├─ src/explain.py   (SHAP reasons, primary driver)
-                          ├─ src/recommend.py (LLM with fallback to rules)
-                          └─► churn_report.csv, segment_summary.csv (sanitised)
+
+### How one customer is scored
+
+This diagram shows how the model is obtained and how a customer's probability, reasons and recommendation are produced.
+
+```mermaid
+flowchart TD
+    A["Check saved model"] --> B{"File hashes<br/>match?"}
+    B -- No --> C["Retrain"]
+    B -- Yes --> D["Predict churn probability"]
+    C --> D
+    D --> E["Keep only features that<br/>increase risk (SHAP)"]
+    E --> F{"API key set?"}
+    F -- Yes --> G["LLM recommendation"]
+    F -- No --> H["Rule-based recommendation"]
+    G -. "on failure" .-> H
 ```
+
+Only features that increase churn risk are shown as reasons, so protective factors such as long tenure never appear as a reason to churn.
+The saved model is loaded only after its SHA-256 hash is verified, because loading an untrusted model file can run code.
 
 `main.py` is the single entry point; paths and settings live in `config.py`.
 
