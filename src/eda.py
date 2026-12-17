@@ -1,59 +1,55 @@
-"""Exploratory Data Analysis: saves 4 charts to outputs/eda/ and prints a summary."""
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-import os
+"""Exploratory Data Analysis on the Telco data: saves 4 charts to outputs/eda/."""
+import logging
 
-OUT = "outputs/eda"
-os.makedirs(OUT, exist_ok=True)
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
+
+import config
+
+log = logging.getLogger(__name__)
 sns.set_style("whitegrid")
+
+TENURE_BINS = [-1, 12, 24, 48, float("inf")]
+TENURE_LABELS = ["0-12", "13-24", "25-48", "49+"]
+
+
+def tenure_bucket(tenure: pd.Series) -> pd.Series:
+    return pd.cut(tenure, bins=TENURE_BINS, labels=TENURE_LABELS)
+
+
+def _bar(rates: pd.Series, title: str, xlabel: str, filename: str) -> None:
+    fig, ax = plt.subplots(figsize=(6, 4))
+    rates.plot(kind="bar", ax=ax, color="#4C72B0")
+    ax.set_ylabel("Churn rate")
+    ax.set_xlabel(xlabel)
+    ax.set_title(title)
+    ax.tick_params(axis="x", rotation=0)
+    fig.tight_layout()
+    fig.savefig(config.EDA_DIR / filename, dpi=120)
+    plt.close(fig)
 
 
 def run_eda(df: pd.DataFrame) -> None:
-    print("\n=== CHURN OVERVIEW ===")
-    print(f"Rows: {len(df)} | Churn rate: {df['churn'].mean():.1%}")
-    print(df.groupby("contract_type")["churn"].mean().round(3))
+    config.EDA_DIR.mkdir(parents=True, exist_ok=True)
+    log.info("Rows: %d | churn rate: %.1f%%", len(df), 100 * df["Churn"].mean())
 
-    # 1. Churn rate by contract type
+    _bar(df.groupby("Contract")["Churn"].mean().sort_values(),
+         "Churn Rate by Contract Type", "Contract", "churn_by_contract.png")
+    _bar(df.groupby(tenure_bucket(df["tenure"]), observed=False)["Churn"].mean(),
+         "Churn Rate by Tenure (months)", "Tenure bucket (months)", "churn_by_tenure_bucket.png")
+    _bar(df.groupby("InternetService")["Churn"].mean().sort_values(),
+         "Churn Rate by Internet Service", "Internet service", "churn_by_internet_service.png")
+
     fig, ax = plt.subplots(figsize=(6, 4))
-    df.groupby("contract_type")["churn"].mean().sort_values().plot(kind="barh", ax=ax, color="#4C72B0")
-    ax.set_xlabel("Churn rate")
-    ax.set_title("Churn Rate by Contract Type")
+    sns.boxplot(x=df["Churn"].map({0: "Stayed", 1: "Churned"}), y=df["MonthlyCharges"], ax=ax,
+                order=["Stayed", "Churned"])
+    ax.set_xlabel("Outcome")
+    ax.set_title("Monthly Charges by Churn Outcome")
     fig.tight_layout()
-    fig.savefig(f"{OUT}/churn_by_contract.png", dpi=120)
+    fig.savefig(config.EDA_DIR / "monthly_charges_by_churn.png", dpi=120)
     plt.close(fig)
 
-    # 2. Usage change distribution by churn
-    fig, ax = plt.subplots(figsize=(6, 4))
-    sns.boxplot(data=df, x="churn", y="usage_change_pct", ax=ax)
-    ax.set_xticklabels(["Stayed", "Churned"])
-    ax.set_title("Usage Change % by Churn Outcome")
-    fig.tight_layout()
-    fig.savefig(f"{OUT}/usage_change_by_churn.png", dpi=120)
-    plt.close(fig)
-
-    # 3. Complaints vs churn rate
-    fig, ax = plt.subplots(figsize=(6, 4))
-    df.groupby("num_complaints_60d")["churn"].mean().plot(kind="bar", ax=ax, color="#C44E52")
-    ax.set_ylabel("Churn rate")
-    ax.set_title("Churn Rate vs Complaints (last 60 days)")
-    fig.tight_layout()
-    fig.savefig(f"{OUT}/churn_by_complaints.png", dpi=120)
-    plt.close(fig)
-
-    # 4. Correlation heatmap
-    num_cols = ["tenure_months", "monthly_charges", "total_charges", "usage_change_pct",
-                "num_complaints_60d", "support_calls", "satisfaction_score", "churn"]
-    fig, ax = plt.subplots(figsize=(7, 5))
-    sns.heatmap(df[num_cols].corr(), annot=True, fmt=".2f", cmap="coolwarm", ax=ax)
-    ax.set_title("Feature Correlation Heatmap")
-    fig.tight_layout()
-    fig.savefig(f"{OUT}/correlation_heatmap.png", dpi=120)
-    plt.close(fig)
-
-    print(f"Saved 4 charts to {OUT}/")
-
-
-if __name__ == "__main__":
-    data = pd.read_csv("data/customers.csv")
-    run_eda(data)
+    log.info("Saved 4 charts to %s", config.EDA_DIR)
