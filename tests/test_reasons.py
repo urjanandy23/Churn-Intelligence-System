@@ -34,3 +34,13 @@ def test_one_hot_not_matching_customer_is_skipped():
 
 def test_no_positive_contributions():
     assert reasons_from_shap(["tenure"], [-0.5], CUSTOMER) == ([], "None")
+
+
+def test_tenure_pluralisation():
+    def reason(n):
+        customer = CUSTOMER.copy()
+        customer["tenure"] = n
+        return reasons_from_shap(["tenure"], [0.1], customer)[0][0]
+    assert reason(1) == "Only 1 month as a customer"
+    assert reason(2) == "Only 2 months as a customer"
+    assert reason(13) == "Tenure of 13 months"

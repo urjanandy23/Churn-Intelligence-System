@@ -67,7 +67,8 @@ def _describe(feat: str, customer: pd.Series) -> str | None:
         return None  # one-hot column is 0 for this customer
     if col == "tenure":
         n = int(customer["tenure"])
-        return f"Only {n} months as a customer" if n <= 12 else f"Tenure of {n} months"
+        months = f"{n} month" if n == 1 else f"{n} months"
+        return f"Only {months} as a customer" if n <= 12 else f"Tenure of {months}"
     if col == "MonthlyCharges":
         return f"Monthly charge of ${customer['MonthlyCharges']:.2f}"
     if col == "TotalCharges":
