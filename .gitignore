@@ -12,3 +12,5 @@ data/raw/
 *.joblib
 *.pkl
 .pytest_cache/
+
+CLAUDE.md
