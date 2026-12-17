@@ -6,7 +6,7 @@ from src.pipeline import run_pipeline
 
 REQUIRED = ["customer_id", "churn_probability", "actual_churn", "contract", "tenure",
             "monthly_charges", "reason_1", "reason_2", "reason_3", "primary_driver",
-            "recommendation", "recommendation_source"]
+            "recommendation", "recommendation_source", "evaluation_split"]
 
 
 @pytest.mark.skipif(not config.RAW_DATA_PATH.exists(), reason="Telco CSV not downloaded")
@@ -17,4 +17,6 @@ def test_pipeline_writes_top_50(tmp_path, monkeypatch):
     report = pd.read_csv(report_path)
     assert len(report) == 50
     assert list(report.columns) == REQUIRED
-    assert seg_path.exists()
+    assert (report["evaluation_split"] == "test").all()
+    segments = pd.read_csv(seg_path)
+    assert (segments["basis"] == "actual_churn_all_customers").all()

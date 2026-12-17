@@ -36,10 +36,10 @@ def segment_summary(df: pd.DataFrame) -> pd.DataFrame:
                                 avg_monthly_charges=("MonthlyCharges", "mean"),
                                 revenue_at_risk=("churn_revenue", "sum")).reset_index()
         g["churn_rate"] = g["churned"] / g["customers"]
-        parts.append(g.rename(columns={seg: "segment"}).assign(segment_type=seg))
+        parts.append(g.rename(columns={seg: "segment"}).assign(segment_type=seg, basis="actual_churn_all_customers"))
     out = pd.concat(parts, ignore_index=True)
     out = out[["segment_type", "segment", "customers", "churned", "churn_rate",
-               "avg_monthly_charges", "revenue_at_risk"]]
+               "avg_monthly_charges", "revenue_at_risk", "basis"]]
     return out.round({"churn_rate": 4, "avg_monthly_charges": 2, "revenue_at_risk": 2})
 
 
@@ -47,8 +47,13 @@ def run_pipeline(report_path=config.REPORT_PATH, segments_path=config.SEGMENTS_P
     df = load_telco(config.RAW_DATA_PATH, keep_id=True)
     pipe = load_or_train(df)
 
-    df["churn_probability"] = pipe.predict_proba(df[FEATURE_COLS])[:, 1]
-    risky = df.sort_values("churn_probability", ascending=False).head(TOP_N)
+    # Score only the held-out test split (same split as training) so probabilities are out-of-sample.
+    _, X_test, _, _ = split(df)
+    assert len(X_test) == int(round(0.2 * len(df))), \
+        f"Test split has {len(X_test)} rows, expected {int(round(0.2 * len(df)))}"
+    test_df = df.loc[X_test.index].copy()
+    test_df["churn_probability"] = pipe.predict_proba(test_df[FEATURE_COLS])[:, 1]
+    risky = test_df.sort_values("churn_probability", ascending=False).head(TOP_N)
     _, shap_vals = churn_shap_values(pipe, risky)
     names = feature_names(pipe)
 
@@ -69,6 +74,7 @@ def run_pipeline(report_path=config.REPORT_PATH, segments_path=config.SEGMENTS_P
             "primary_driver": driver,
             "recommendation": text,
             "recommendation_source": source,
+            "evaluation_split": "test",
         })
     report = pd.DataFrame(rows)
 
@@ -78,7 +84,6 @@ def run_pipeline(report_path=config.REPORT_PATH, segments_path=config.SEGMENTS_P
     sanitize_csv(segment_summary(df)).to_csv(segments_path, index=False)
     log.info("Saved %s and %s", report_path, segments_path)
 
-    _, X_test, _, _ = split(df)
     save_global_outputs(pipe, X_test)
     return report
 
