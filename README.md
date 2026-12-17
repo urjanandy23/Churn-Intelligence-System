@@ -1,17 +1,18 @@
 # AI-Powered Customer Churn Intelligence System
 
-A churn-scoring pipeline on the IBM Telco Customer Churn sample data. It trains a
+A churn-scoring pipeline on a Telco customer churn dataset. It trains a
 RandomForest, explains each high-risk customer with SHAP (risk-increasing factors only),
 suggests a retention action (rule-based, or via the Anthropic API if a key is set), and
 writes CSVs for a Power BI or Tableau dashboard.
 
 ## Dataset
 
-- **IBM Telco Customer Churn** (Kaggle: [blastchar/telco-customer-churn](https://www.kaggle.com/datasets/blastchar/telco-customer-churn)).
-- 7,043 customers (confirmed by the run), 21 columns, churn rate 26.54%.
-- This is IBM sample data, **not real company data**. 11 rows have a blank `TotalCharges`
-  (customers with 0 months tenure); they are filled with 0.0.
-- Download steps: [data/README.md](data/README.md). The CSV is not committed.
+- The file is the Telco customer churn data (`WA_Fn-UseC_-Telco-Customer-Churn.csv`) with
+  7,043 rows and 21 columns; churn rate 26.54%.
+- Source: TODO — user to confirm the original download URL (the file was supplied as part of
+  Telecom-Customer-Churn-prediction-main.zip).
+- 11 rows have a blank `TotalCharges` (customers with 0 months tenure); they are filled with 0.0.
+- File details and SHA-256: [data/README.md](data/README.md). The CSV is not committed.
 
 ## Results
 
@@ -37,9 +38,11 @@ Confusion matrix on the 1,409 test customers (rows = actual, columns = predicted
 `class_weight="balanced"` favours recall on churners at the cost of precision: about half of
 the customers flagged as churners did not churn.
 
+The churn_report.csv probabilities are out-of-sample (test split only).
+
 ## Explanations
 
-For each of the top 50 customers, SHAP values for the churn class are computed and **only
+For each of the top 50 customers in the held-out test split, SHAP values for the churn class are computed and **only
 features with a positive contribution (pushing the churn score up) are listed**, up to three.
 Protective factors such as long tenure are never shown as churn reasons, and the list is not
 padded if fewer than three exist.
@@ -47,12 +50,14 @@ padded if fewer than three exist.
 Example, the first row of the generated `churn_report.csv`:
 
 ```
-customer_id: 9497-QCMMS   churn_probability: 0.9306   actual_churn: Yes
-reason_1: Only 1 months as a customer
+customer_id: 0295-PPHDO   churn_probability: 0.9272   actual_churn: Yes
+contract: Month-to-month   tenure: 1   monthly_charges: 95.45
+reason_1: Only 1 month as a customer
 reason_2: On a month-to-month contract
 reason_3: Fiber optic internet service
 primary_driver: Tenure
-recommendation (rule_based): Offer an annual-contract discount. Immediate outreach recommended.
+recommendation: Offer an annual-contract discount. Immediate outreach recommended.
+recommendation_source: rule_based   evaluation_split: test
 ```
 
 `outputs/eda/shap_summary.png` and `outputs/predictions/global_importance.csv` (mean |SHAP| per
@@ -100,20 +105,21 @@ SQL: `sql/churn_queries.sql` runs on SQLite after importing the CSV as table `cu
 | `outputs/eda/shap_summary.png` | SHAP summary on 300 test rows |
 | `outputs/models/churn_model.joblib`, `model_metadata.json` | Model, versions, SHA-256 hashes |
 | `outputs/metrics/metrics.json` | All evaluation metrics |
-| `outputs/predictions/churn_report.csv` | Top 50: `customer_id, churn_probability, actual_churn, contract, tenure, monthly_charges, reason_1, reason_2, reason_3, primary_driver, recommendation, recommendation_source` |
-| `outputs/predictions/segment_summary.csv` | `segment_type, segment, customers, churned, churn_rate, avg_monthly_charges, revenue_at_risk` |
+| `outputs/predictions/churn_report.csv` | Top 50 test-split customers: `customer_id, churn_probability, actual_churn, contract, tenure, monthly_charges, reason_1, reason_2, reason_3, primary_driver, recommendation, recommendation_source, evaluation_split` |
+| `outputs/predictions/segment_summary.csv` | All customers, actual churn: `segment_type, segment, customers, churned, churn_rate, avg_monthly_charges, revenue_at_risk, basis` |
 | `outputs/predictions/global_importance.csv` | Mean absolute SHAP per feature |
 
 ## Dashboard
 
 See [dashboard/powerbi_tableau_guide.md](dashboard/powerbi_tableau_guide.md). No dashboard
-file is included. Screenshot: TODO.
+file is included. Screenshot: TODO (user to create).
 
 ## Limitations
 
-- IBM sample data; results say nothing about how this model would generalise to a real business.
-- The top-50 report scores all 7,043 customers, including the 80% used for training, so those
-  probabilities are partly in-sample.
+- Dataset origin is unconfirmed (see Dataset); results say nothing about how this model would
+  generalise to a real business.
+- The top-50 report covers only the 1,409 test-split customers, so customers in the training
+  split never appear in it.
 - The 0.5 threshold is a trade-off: it gives high churner recall with low precision. A different
   threshold would change the confusion matrix.
 - Recommendations (rule-based or LLM) are unvalidated suggestions; no A/B test has been run.

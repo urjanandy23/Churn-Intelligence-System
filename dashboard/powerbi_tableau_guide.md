@@ -5,20 +5,21 @@ that `python main.py --step all` writes.
 
 ## Input files
 
-### `outputs/predictions/churn_report.csv` — top 50 customers by churn probability
+### `outputs/predictions/churn_report.csv` — top 50 test-split customers by churn probability
 
 | Column | Meaning |
 |---|---|
 | customer_id | Telco `customerID` |
 | churn_probability | Model score, 0-1 |
-| actual_churn | `Yes`/`No` label in the dataset (the model saw most of these rows in training) |
+| actual_churn | `Yes`/`No` label in the dataset |
 | contract, tenure, monthly_charges | Customer attributes |
 | reason_1..reason_3 | Risk-increasing SHAP reasons only; may be blank if fewer exist |
 | primary_driver | Feature group of `reason_1` (Tenure, Contract, Charges, Internet service, Tech support, Payment method, Other) |
 | recommendation | Suggested next action |
 | recommendation_source | `llm` or `rule_based` |
+| evaluation_split | Always `test`: only held-out test customers are scored, so probabilities are out-of-sample |
 
-### `outputs/predictions/segment_summary.csv` — churn by segment, all customers
+### `outputs/predictions/segment_summary.csv` — actual churn by segment, all customers
 
 | Column | Meaning |
 |---|---|
@@ -27,6 +28,7 @@ that `python main.py --step all` writes.
 | customers, churned, churn_rate | Counts and rate from the actual `Churn` label |
 | avg_monthly_charges | Mean `MonthlyCharges` |
 | revenue_at_risk | Sum of `MonthlyCharges` for customers with `Churn = Yes` |
+| basis | Always `actual_churn_all_customers`: these figures use actual labels, not model predictions |
 
 ## Suggested visuals
 
