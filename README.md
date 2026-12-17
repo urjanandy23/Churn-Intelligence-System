@@ -9,8 +9,8 @@ writes CSVs for a Power BI or Tableau dashboard.
 
 - The file is the Telco customer churn data (`WA_Fn-UseC_-Telco-Customer-Churn.csv`) with
   7,043 rows and 21 columns; churn rate 26.54%.
-- Source: TODO — user to confirm the original download URL (the file was supplied as part of
-  Telecom-Customer-Churn-prediction-main.zip).
+- Source: https://www.kaggle.com/datasets/blastchar/telco-customer-churn
+- SHA-256 verified against the Kaggle download: `88be4b93fbe0cc83421af1c503794c97c342eca914c1576db7c276e61d61358a`
 - 11 rows have a blank `TotalCharges` (customers with 0 months tenure); they are filled with 0.0.
 - File details and SHA-256: [data/README.md](data/README.md). The CSV is not committed.
 
@@ -116,7 +116,7 @@ file is included. Screenshot: TODO (user to create).
 
 ## Limitations
 
-- Dataset origin is unconfirmed (see Dataset); results say nothing about how this model would
+- Results on this public sample dataset say nothing about how this model would
   generalise to a real business.
 - The top-50 report covers only the 1,409 test-split customers, so customers in the training
   split never appear in it.
